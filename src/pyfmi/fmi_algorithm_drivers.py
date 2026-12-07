@@ -1032,7 +1032,11 @@ class FMICSAlg(AlgorithmBase):
         """
         result_handler = self.result_handler
         h = (self.final_time-self.start_time)/self.ncp
-        grid = np.linspace(self.start_time,self.final_time,self.ncp+1)[:-1]
+        if self.final_time == self.start_time:
+            # Initialization computed the whole result; a step of size zero is not allowed.
+            grid = []
+        else:
+            grid = np.linspace(self.start_time,self.final_time,self.ncp+1)[:-1]
 
         status = 0
         final_time = self.start_time
@@ -1053,7 +1057,9 @@ class FMICSAlg(AlgorithmBase):
                     if under_run > 0:
                         time.sleep(under_run)
 
-                status = self.model.do_step(t,h)
+                # grid[-1] + h can miss final_time by roundoff; end the last step exactly there.
+                h_step = self.final_time - t if step == self.ncp - 1 else h
+                status = self.model.do_step(t,h_step)
                 self.status = status
 
                 terminated, terminated_time = self._check_do_step_status_and_terminated(status)
@@ -1067,7 +1073,7 @@ class FMICSAlg(AlgorithmBase):
                         self.timings["storing_result"] += timer() - start_time_point
                     break # stop integration loop
 
-                final_time = t+h
+                final_time = t+h_step
 
                 start_time_point = timer()
                 # down-sampling of result; step starts at 0
@@ -1079,7 +1085,7 @@ class FMICSAlg(AlgorithmBase):
                     raise TimeLimitExceeded("The time limit was exceeded at integration time %.8E."%final_time)
 
                 if self.input_traj is not None:
-                    self.model.set(self.input_traj[0], self.input_traj[1].eval(t+h)[0,:])
+                    self.model.set(self.input_traj[0], self.input_traj[1].eval(t+h_step)[0,:])
         except Exception:
             result_handler.simulation_end()
             raise

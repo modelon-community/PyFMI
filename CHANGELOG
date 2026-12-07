@@ -1,5 +1,9 @@
 --- CHANGELOG ---
 --- PyFMI-FUTURE ---
+    * Fixed the last communication step of a Co-Simulation FMU to end exactly at the final time.
+      It could miss the final time by roundoff before.
+    * Fixed simulation of Co-Simulation FMUs with equal start and final time.
+      No step is taken and the result holds the values after initialization.
 
 --- PyFMI-2.24.0 ---
     * Now requires Assimulo >= 3.9.0.
