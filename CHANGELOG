@@ -4,6 +4,11 @@
       It could miss the final time by roundoff before.
     * Fixed simulation of Co-Simulation FMUs with equal start and final time.
       No step is taken and the result holds the values after initialization.
+    * Added the simulation option `stop_time_defined` for Model Exchange FMUs (FMI 2 and FMI 3), default `False`.
+      With `True`, the FMU is told that the simulation stops at the final time, as the option of the same name
+      already does for Co-Simulation FMUs. Model behaviour at the stop time, such as the Modelica `terminal()` event, can depend on it.
+    * A continuation simulation (`initialize = False`) past a stop time that was fixed with `stop_time_defined`
+      at initialization now raises an `FMUException` before the FMU is called.
 
 --- PyFMI-2.24.0 ---
     * Now requires Assimulo >= 3.9.0.

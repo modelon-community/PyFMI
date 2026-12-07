@@ -44,6 +44,14 @@ PYFMI_JACOBIAN_LIMIT = 10
 PYFMI_JACOBIAN_SPARSE_SIZE_LIMIT = 100
 PYFMI_JACOBIAN_SPARSE_NNZ_LIMIT  = 0.15 #In percentage
 
+def _check_final_time_within_defined_stop_time(model, final_time):
+    """Raise if a continuation run would go past the stop time the model was initialized with."""
+    stop_time = model._defined_stop_time
+    if stop_time is not None and final_time > stop_time:
+        raise FMUException(
+            f"The final time {final_time} is past the stop time {stop_time} that was fixed with "
+            "'stop_time_defined' when the model was initialized. The model cannot be simulated past it.")
+
 class FMIResult(JMResultBase):
     def __init__(self, model=None, result_file_name=None, solver=None,
                  result_data=None, options=None, status=0, detailed_timings=None):
@@ -72,6 +80,15 @@ class AssimuloFMIAlgOptions(OptionBase):
             is invoked, otherwise it is assumed the user have manually invoked
             model.initialize()
             Default is True.
+
+        stop_time_defined --
+            If set to True, the FMU is told that the simulation stops at
+            final_time, and the model cannot be computed past it, even in a
+            continuation run. Model behaviour at the stop time, such as the
+            Modelica terminal() event, can depend on it. This is only
+            applicable when initialize is set to True, and not for FMI 1.
+            For more information, see the FMI specification.
+            Default: False
 
         write_scaled_result --
             Set this parameter to True to write the result to file without
@@ -213,6 +230,7 @@ class AssimuloFMIAlgOptions(OptionBase):
             'solver': 'CVode',
             'ncp':500,
             'initialize':True,
+            'stop_time_defined':False,
             'sensitivities':None,
             'write_scaled_result':False,
             'result_file_name':'',
@@ -307,6 +325,9 @@ class AssimuloFMIAlg(AlgorithmBase):
         else:
             raise InvalidAlgorithmOptionException(options)
 
+        if not self.options['initialize']:
+            _check_final_time_within_defined_stop_time(self.model, self.final_time)
+
         self.result_handler = get_result_handler(self.model, self.options)
         self._set_options() # set options
 
@@ -344,12 +365,14 @@ class AssimuloFMIAlg(AlgorithmBase):
                 self.model.time = start_time #Set start time before initialization
                 self.model.initialize(tolerance=self.rtol)
             elif isinstance(self.model, ((FMUModelME2, CoupledFMUModelME2))):
-                self.model.setup_experiment(tolerance=self.rtol, start_time=self.start_time, stop_time=self.final_time)
+                self.model.setup_experiment(tolerance=self.rtol, start_time=self.start_time,
+                                            stop_time_defined=self.options["stop_time_defined"], stop_time=self.final_time)
                 self.model.initialize()
                 self.model.event_update()
                 self.model.enter_continuous_time_mode()
             elif isinstance(self.model, FMUModelME3):
-                self.model.initialize(tolerance=self.rtol, start_time=self.start_time, stop_time=self.final_time)
+                self.model.initialize(tolerance=self.rtol, start_time=self.start_time,
+                                      stop_time_defined=self.options["stop_time_defined"], stop_time=self.final_time)
                 self.model.event_update()
                 self.model.enter_continuous_time_mode()
             else:
@@ -727,8 +750,10 @@ class FMICSAlgOptions(OptionBase):
 
         stop_time_defined --
             If set to True, the model cannot be computed past the set final_time,
-            even in a continuation run. This is only applicable when initialize
-            is set to True. For more information, see the FMI specification.
+            even in a continuation run. Model behaviour at the stop time, such as
+            the Modelica terminal() event, can depend on it. This is only
+            applicable when initialize is set to True. For more information,
+            see the FMI specification.
             Default False.
 
         write_scaled_result --
@@ -903,6 +928,9 @@ class FMICSAlg(AlgorithmBase):
 
         # set options
         self._set_options()
+
+        if not self.options['initialize']:
+            _check_final_time_within_defined_stop_time(self.model, self.final_time)
 
         input_traj = None
         if self.input:

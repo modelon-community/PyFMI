@@ -197,7 +197,7 @@ cdef class CoupledModelBase:
 
 cdef class CoupledFMUModelBase(CoupledModelBase):
     cdef public list connections, models
-    cdef public object _t, _tolerance, _has_entered_init_mode
+    cdef public object _t, _tolerance, _has_entered_init_mode, _defined_stop_time
     cdef public int _len_inputs, _len_outputs, _len_states, _len_events
     cdef public object models_dict, models_id_mapping
     cdef public dict index,names
@@ -417,6 +417,8 @@ cdef class CoupledFMUModelBase(CoupledModelBase):
         
         for model in self.models:
             model.setup_experiment(tolerance_defined, tolerance, start_time, stop_time_defined, stop_time)
+
+        self._defined_stop_time = stop_time if stop_time_defined else None
     
     def initialize(self, tolerance_defined=True, tolerance="Default", start_time="Default", stop_time_defined=False, stop_time="Default"):
         """
@@ -480,6 +482,7 @@ cdef class CoupledFMUModelBase(CoupledModelBase):
         #Default values
         self._t = None
         self._has_entered_init_mode = False
+        self._defined_stop_time = None
 
         #Internal values
         #self._log = []

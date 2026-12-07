@@ -35,6 +35,7 @@ cdef class ModelBase:
     cdef public object _additional_logger
     cdef public object _max_log_size_msg_sent
     cdef public object _result_file
+    cdef public object _defined_stop_time # stop time the FMU was told it cannot pass, else None
     cdef public object _log_handler
     cdef str _modelId
     cdef public int _log_is_stream, _invoked_dealloc

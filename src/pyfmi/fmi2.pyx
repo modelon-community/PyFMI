@@ -1190,6 +1190,8 @@ cdef class FMUModelBase2(FMI_BASE.ModelBase):
         if status != 0:
             raise FMUException('Failed to setup the experiment.')
 
+        self._defined_stop_time = stop_time if stop_time_defined else None
+
     def reset(self):
         """
         Resets the FMU back to its original state. Note that the environment
@@ -1206,6 +1208,7 @@ cdef class FMUModelBase2(FMI_BASE.ModelBase):
         #Default values
         self._t = None
         self._has_entered_init_mode = False
+        self._defined_stop_time = None
 
         #Reseting the allocation flags
         self._initialized_fmu = 0

@@ -629,6 +629,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
             raise FMUException("Failed to enter initialization mode")
 
         self._has_entered_init_mode = True
+        self._defined_stop_time = stop_time if stop_time_defined else None
 
     def exit_initialization_mode(self):
         """
@@ -745,6 +746,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
         # Default values
         self._t = None
         self._has_entered_init_mode = False
+        self._defined_stop_time = None
 
         # Reseting the allocation flags
         self._initialized_fmu = 0
