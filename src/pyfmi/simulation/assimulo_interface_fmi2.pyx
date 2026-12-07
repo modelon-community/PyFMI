@@ -411,6 +411,10 @@ cdef class FMIODE2(cExplicit_Problem):
         # A state or time event in the same step takes precedence.
         cdef bint step_event = event_info[2] and not event_info[1] and not any(event_info[0])
 
+        if self._terminate_after_step:
+            # The values of the completed step are already stored as the final point.
+            raise TerminateSimulation # Exception from Assimulo
+
         if self._extra_f_nbr > 0:
             y_extra = solver.y[-self._extra_f_nbr:]
             y       = solver.y[:-self._extra_f_nbr]
@@ -529,6 +533,8 @@ cdef class FMIODE2(cExplicit_Problem):
 
         # Check if the simulation should be terminated
         if eInfo.terminateSimulation:
+            # Assimulo stops without storing the values after the event; they are the final point.
+            self.handle_result(solver, solver.t, solver.y.copy())
             raise TerminateSimulation # Exception from Assimulo
 
         if self._logging:
@@ -566,7 +572,7 @@ cdef class FMIODE2(cExplicit_Problem):
         """
         Method which is called at each successful step.
         """
-        cdef int enter_event_mode = 0, terminate_simulation = 0
+        cdef int enter_event_mode = 0, terminate_simulation = 0, status
 
         if self._extra_f_nbr > 0:
             y_extra = solver.y[-self._extra_f_nbr:]
@@ -674,12 +680,18 @@ cdef class FMIODE2(cExplicit_Problem):
 
 
         if self.model_me2_instance:
-            self.model_me2._completed_integrator_step(&enter_event_mode, &terminate_simulation)
+            status = self.model_me2._completed_integrator_step(&enter_event_mode, &terminate_simulation)
+            if status != 0:
+                raise FMUException('Failed to call FMI completed step at time: %E.'%solver.t)
         else:
             enter_event_mode, terminate_simulation = self._model.completed_integrator_step()
         
         ret_flag = 0
-        if enter_event_mode:
+        if terminate_simulation:
+            # Assimulo can only stop from handle_event, so report a step event and stop there.
+            self._terminate_after_step = True
+            ret_flag = 1
+        elif enter_event_mode:
             self._logg_step_event += [solver.t]
             ret_flag =  1 # Tell to reinitiate the solver.
         

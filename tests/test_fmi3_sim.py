@@ -182,7 +182,8 @@ class TestSimulationME:
         """Test simulation with time events."""
         fmu = load_fmu(FMI3_REF_FMU_PATH / "Stair.fmu")
         res = fmu.simulate(0, 10, options = {"ncp": 1})
-        assert res["counter"][-1] == 9
+        # Stair asks to terminate in its event at t = 9, which sets counter to 10.
+        assert res["counter"][-1] == 10
         assert res.solver.get_statistics()["ntimeevents"] == 9
 
     @pytest.mark.parametrize("var_name", [

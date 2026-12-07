@@ -401,6 +401,10 @@ cdef class FMIODE3(cExplicit_Problem):
         # A state or time event in the same step takes precedence.
         cdef bint step_event = event_info[2] and not event_info[1] and not any(event_info[0])
 
+        if self._terminate_after_step:
+            # The values of the completed step are already stored as the final point.
+            raise TerminateSimulation # Exception from Assimulo
+
         if self._extra_f_nbr > 0:
             y_extra = solver.y[-self._extra_f_nbr:]
             y       = solver.y[:-self._extra_f_nbr]
@@ -484,6 +488,8 @@ cdef class FMIODE3(cExplicit_Problem):
 
         # Check if the simulation should be terminated
         if eInfo.terminateSimulation:
+            # Assimulo stops without storing the values after the event; they are the final point.
+            self.handle_result(solver, solver.t, solver.y.copy())
             raise TerminateSimulation # Exception from Assimulo
 
         # Enter continuous mode again
@@ -492,6 +498,7 @@ cdef class FMIODE3(cExplicit_Problem):
     def step_events(self, solver):
         """ Method which is called at each successful step. """
         cdef FMIL3.fmi3_boolean_t enter_event_mode = False, terminate_simulation = False
+        cdef FMIL3.fmi3_status_t status
 
         if self._extra_f_nbr > 0:
             y_extra = solver.y[-self._extra_f_nbr:]
@@ -545,12 +552,18 @@ cdef class FMIODE3(cExplicit_Problem):
 
         if self.model_me3_instance:
             # TODO: Revisit "no_set_FMU_state_prior_to_current_point", first input
-            self.model_me3._completed_integrator_step(True, &enter_event_mode, &terminate_simulation)
+            status = self.model_me3._completed_integrator_step(True, &enter_event_mode, &terminate_simulation)
+            if status != FMIL3.fmi3_status_ok:
+                raise FMUException('Failed to call FMI completed integrator step at time: %E.' % solver.t)
         else:
             enter_event_mode, terminate_simulation = self._model.completed_integrator_step()
 
         ret_flag = 0
-        if enter_event_mode:
+        if terminate_simulation:
+            # Assimulo can only stop from handle_event, so report a step event and stop there.
+            self._terminate_after_step = True
+            ret_flag = 1
+        elif enter_event_mode:
             self._logg_step_event += [solver.t]
             ret_flag =  1 # Tell to reinitiate the solver.
 

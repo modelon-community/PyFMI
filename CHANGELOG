@@ -9,6 +9,12 @@
       already does for Co-Simulation FMUs. Model behaviour at the stop time, such as the Modelica `terminal()` event, can depend on it.
     * A continuation simulation (`initialize = False`) past a stop time that was fixed with `stop_time_defined`
       at initialization now raises an `FMUException` before the FMU is called.
+    * Fixed the result of Model Exchange simulations that the FMU terminates in an event.
+      The last result point now holds the values after the event, as the FMU does.
+    * Model Exchange simulations now stop when the FMU asks to terminate in `completed_integrator_step`.
+      Before, the request was ignored. The completed step is the last result point.
+    * Model Exchange simulations now raise an `FMUException` when `completed_integrator_step` fails,
+      also for `FMUModelME2` and `FMUModelME3` instances. Before, only subclasses checked the status.
 
 --- PyFMI-2.24.0 ---
     * Now requires Assimulo >= 3.9.0.
