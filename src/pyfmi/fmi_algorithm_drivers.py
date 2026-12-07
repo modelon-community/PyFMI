@@ -230,7 +230,7 @@ class AssimuloFMIAlgOptions(OptionBase):
             'solver': 'CVode',
             'ncp':500,
             'initialize':True,
-            'stop_time_defined':False,
+            'stop_time_defined':True,
             'sensitivities':None,
             'write_scaled_result':False,
             'result_file_name':'',
@@ -853,7 +853,7 @@ class FMICSAlgOptions(OptionBase):
         _defaults= {
             'ncp':500,
             'initialize':True,
-            'stop_time_defined': False,
+            'stop_time_defined': True,
             'write_scaled_result':False,
             'result_file_name':'',
             'result_handling':"binary",

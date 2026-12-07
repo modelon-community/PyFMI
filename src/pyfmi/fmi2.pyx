@@ -1152,7 +1152,7 @@ cdef class FMUModelBase2(FMI_BASE.ModelBase):
         self._allocated_fmu = 1
         self._in_error_state = 0
 
-    def setup_experiment(self, tolerance_defined=True, tolerance="Default", start_time="Default", stop_time_defined=False, stop_time="Default"):
+    def setup_experiment(self, tolerance_defined=True, tolerance="Default", start_time="Default", stop_time_defined=True, stop_time="Default"):
         """
         Calls the underlying FMU method for creating an experiment.
 
@@ -1337,7 +1337,7 @@ cdef class FMUModelBase2(FMI_BASE.ModelBase):
 
         return status
 
-    def initialize(self, tolerance_defined=True, tolerance="Default", start_time="Default", stop_time_defined=False, stop_time="Default"):
+    def initialize(self, tolerance_defined=True, tolerance="Default", start_time="Default", stop_time_defined=True, stop_time="Default"):
         """
         Initializes the model and computes initial values for all variables.
         Additionally calls the setup experiment, if not already called.
