@@ -40,6 +40,7 @@ cdef class FMIODE3(cExplicit_Problem):
     cdef int _logging_as_dynamic_diagnostics
     cdef int _number_of_diagnostics_variables
     cdef bint _terminate_after_step # the FMU asked to terminate in CompletedIntegratorStep
+    cdef public bint terminated_by_fmu # the simulation ended because the FMU asked to terminate
     cpdef _set_input_values(self, double t)
     cdef _update_model(self, double t, np.ndarray[double, ndim=1, mode="c"] y)
     cdef int _compare(self, double t, np.ndarray[double, ndim=1, mode="c"] y)

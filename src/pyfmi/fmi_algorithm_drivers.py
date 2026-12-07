@@ -692,6 +692,10 @@ class AssimuloFMIAlg(AlgorithmBase):
             self.result_handler.simulation_end() #Close the potentially open result files
             raise #Reraise the exception
 
+        # The FMU asked to end the simulation, so it has to be terminated. (No such flag for FMI 1.)
+        if getattr(self.probl, "terminated_by_fmu", False):
+            self.model.terminate()
+
         self.timings["storing_result"] = self.probl.timings["handle_result"]
         self.timings["computing_solution"] = timer() - time_start - self.timings["storing_result"]
 
@@ -1073,6 +1077,7 @@ class FMICSAlg(AlgorithmBase):
 
         status = 0
         final_time = self.start_time
+        terminated = False
 
         #For result writing
         start_time_point = timer()
@@ -1127,6 +1132,10 @@ class FMICSAlg(AlgorithmBase):
         time_stop = timer()
 
         result_handler.simulation_end()
+
+        # The FMU asked to end the simulation, so it has to be terminated.
+        if terminated and isinstance(self.model, (FMUModelCS2, FMUModelCS3)):
+            self.model.terminate()
 
         if self.status != 0:
             if not self.options["silent_mode"]:

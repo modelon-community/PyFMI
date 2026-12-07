@@ -21,6 +21,9 @@
     * FMI 2 and FMI 3: an FMU that returned Error or Fatal is no longer terminated when the model object is freed,
       as the FMI standard forbids it; it is only freed. A reset or a restored FMU state makes it terminable again.
     * `terminate()` and `free_instance()` are no longer repeated when the model object is freed.
+    * FMI 2 and FMI 3: `simulate()` now calls `terminate()` when the FMU ends the simulation before the final time
+      (`terminateSimulation`, or `fmi2Terminated` after a discarded Co-Simulation step), as the FMI standard asks.
+      The final values can still be read with `get`. A simulation that reaches the final time does not terminate the FMU.
 
 --- PyFMI-2.24.0 ---
     * Now requires Assimulo >= 3.9.0.

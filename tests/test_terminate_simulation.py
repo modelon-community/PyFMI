@@ -21,7 +21,7 @@ import gc
 import pytest
 
 from pyfmi.fmi2 import FMUModelME2, FMUModelCS2, FMI2_TERMINATED, FMI2_LAST_SUCCESSFUL_TIME
-from pyfmi.fmi3 import FMUModelME3
+from pyfmi.fmi3 import FMUModelME3, FMUModelCS3
 from pyfmi.fmi1 import FMI_DISCARD
 from pyfmi.exceptions import FMUException
 from pyfmi import load_fmu
@@ -31,6 +31,7 @@ REFERENCE_FMU_PATHS = {
     FMUModelME2: REFERENCE_FMU_PATH / '2.0',
     FMUModelCS2: REFERENCE_FMU_PATH / '2.0',
     FMUModelME3: REFERENCE_FMU_PATH / '3.0',
+    FMUModelCS3: REFERENCE_FMU_PATH / '3.0',
 }
 
 TERMINATE_AFTER = 0.5
@@ -80,6 +81,16 @@ class DiscardStep:
 class DiscardStepWithoutTerminating(DiscardStep):
     """Discards the communication step that contains DISCARD_TIME and does not terminate."""
     terminated = False
+
+class TerminateRecorder:
+    """Counts the calls of terminate()."""
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.terminate_calls = 0
+
+    def terminate(self):
+        self.terminate_calls += 1
+        super().terminate()
 
 def load_model(model_class, fmu, *behaviours):
     """Loads a reference FMU as model_class, with the given behaviours mixed in."""
@@ -210,3 +221,70 @@ class TestTerminateAndFree:
 
         # Then
         assert res["time"][-1] == 1.0
+
+@pytest.fixture(params = [FMUModelME2, FMUModelME3, FMUModelCS3], ids = ["me2", "me3", "cs3"])
+def stair_model_class(request):
+    """The model classes for which the Stair reference FMU asks to terminate at t = 9."""
+    return request.param
+
+class TestTerminateWhenFmuAsks:
+    def test_simulate_terminates_fmu_that_asked(self, stair_model_class):
+        """Test that simulate() terminates an FMU that asked to end the simulation."""
+        # Given
+        model = load_model(stair_model_class, "Stair.fmu", TerminateRecorder)
+
+        # When
+        model.simulate(0.0, 20.0)
+
+        # Then
+        assert model.terminate_calls == 1
+
+    def test_values_can_be_read_after_terminate(self, stair_model_class):
+        """Test that the final values can be read from an FMU that simulate() terminated."""
+        # Given
+        model = load_model(stair_model_class, "Stair.fmu")
+
+        # When
+        model.simulate(0.0, 20.0)
+
+        # Then
+        assert model.get("counter")[0] == STAIR_FINAL_COUNTER
+
+    def test_simulate_terminates_fmu_that_discarded_with_terminated(self):
+        """Test that simulate() terminates an FMI 2 Co-Simulation FMU that discarded a step with fmi2Terminated."""
+        # Given
+        model = load_model(FMUModelCS2, "Dahlquist.fmu", DiscardStep, TerminateRecorder)
+
+        # When
+        model.simulate(0.0, 1.0, options = {"ncp": 10})
+
+        # Then
+        assert model.terminate_calls == 1
+
+    @pytest.mark.parametrize("model_class", [FMUModelME2, FMUModelCS2, FMUModelME3, FMUModelCS3])
+    def test_simulate_to_final_time_does_not_terminate(self, model_class):
+        """Test that a simulation that reaches the final time leaves the FMU unterminated, for continuation runs."""
+        # Given
+        model = load_model(model_class, "Dahlquist.fmu", TerminateRecorder)
+
+        # When
+        model.simulate(0.0, 1.0)
+
+        # Then
+        assert model.terminate_calls == 0
+
+    @pytest.mark.parametrize("version, kind", [("2.0", "ME"), ("3.0", "ME"), ("3.0", "CS")])
+    def test_no_illegal_call_when_freed_after_terminating_run(self, version, kind, tmp_path):
+        """Test that an FMU that simulate() terminated is freed without another Terminate."""
+        # Given
+        log_file = tmp_path / "log.txt"
+        model = load_fmu(REFERENCE_FMU_PATH / version / "Stair.fmu", kind = kind,
+                         log_level = 7, log_file_name = str(log_file))
+        model.simulate(0.0, 20.0)
+
+        # When
+        del model
+        gc.collect()
+
+        # Then
+        assert illegal_calls_logged(log_file) == []

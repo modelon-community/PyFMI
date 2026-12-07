@@ -413,6 +413,7 @@ cdef class FMIODE2(cExplicit_Problem):
 
         if self._terminate_after_step:
             # The values of the completed step are already stored as the final point.
+            self.terminated_by_fmu = True
             raise TerminateSimulation # Exception from Assimulo
 
         if self._extra_f_nbr > 0:
@@ -535,6 +536,7 @@ cdef class FMIODE2(cExplicit_Problem):
         if eInfo.terminateSimulation:
             # Assimulo stops without storing the values after the event; they are the final point.
             self.handle_result(solver, solver.t, solver.y.copy())
+            self.terminated_by_fmu = True
             raise TerminateSimulation # Exception from Assimulo
 
         if self._logging:
