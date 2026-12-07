@@ -104,6 +104,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
     cdef dict _group_D
 
     cdef int _initialized_fmu
+    cdef int _in_error_state # the FMU returned Error or Fatal, so it must not be terminated
     cdef object _has_entered_init_mode # XXX: this is public in FMI2 but I don't see why
     cdef public np.ndarray _preinit_nominal_continuous_states
 
@@ -140,6 +141,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
     cdef FMIL3.fmi3_causality_enu_t _get_variable_causality(self, variable_name) except *
     cpdef get_variable_description(self, variable_name)
     cdef _add_variable(self, FMIL3.fmi3_import_variable_t* variable)
+    cdef void _note_status(self, int status) noexcept
     cdef FMIL3.fmi3_status_t _get_directional_derivative(self, np.ndarray v_ref, np.ndarray z_ref, np.ndarray dv, np.ndarray dz) except *
     cpdef get_variable_unbounded(self, str variable_name)
     cdef _get_variable_description(self, FMIL3.fmi3_import_variable_t*)

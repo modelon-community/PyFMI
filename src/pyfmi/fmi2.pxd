@@ -82,6 +82,7 @@ cdef class FMUModelBase2(FMI_BASE.ModelBase):
     cdef public object  _loaded_with_log_level
     cdef int _allow_unzipped_fmu
     cdef int _allocated_dll, _allocated_context, _allocated_xml, _allocated_fmu, _initialized_fmu
+    cdef int _in_error_state # the FMU returned Error or Fatal, so it must not be terminated
     cdef object         _modelName
     cdef public list    _save_real_variables_val
     cdef public list    _save_int_variables_val
@@ -124,6 +125,7 @@ cdef class FMUModelBase2(FMI_BASE.ModelBase):
     cpdef serialize_fmu_state(self, state)
     cpdef deserialize_fmu_state(self, serialized_fmu)
     cpdef serialized_fmu_state_size(self, state)
+    cdef void _note_status(self, int status) noexcept
     cdef _add_scalar_variables(self, FMIL2.fmi2_import_variable_list_t*   variable_list)
     cdef _add_scalar_variable(self, FMIL2.fmi2_import_variable_t* variable)
     cdef int _get_directional_derivative(self, np.ndarray v_ref, np.ndarray z_ref, np.ndarray dv, np.ndarray dz) except -1

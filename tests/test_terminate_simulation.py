@@ -16,6 +16,7 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 from pathlib import Path
+import gc
 
 import pytest
 
@@ -23,6 +24,7 @@ from pyfmi.fmi2 import FMUModelME2, FMUModelCS2, FMI2_TERMINATED, FMI2_LAST_SUCC
 from pyfmi.fmi3 import FMUModelME3
 from pyfmi.fmi1 import FMI_DISCARD
 from pyfmi.exceptions import FMUException
+from pyfmi import load_fmu
 
 REFERENCE_FMU_PATH = Path(__file__).parent / 'files' / 'reference_fmus'
 REFERENCE_FMU_PATHS = {
@@ -147,3 +149,64 @@ class TestCoSimulationDiscard:
         # When, Then
         with pytest.raises(FMUException, match = "discarded the communication step"):
             model.simulate(0.0, 1.0, options = {"ncp": 10})
+
+def load_cs_model_with_log(version, log_file):
+    """Loads the Dahlquist reference FMU for Co-Simulation, logging everything to log_file."""
+    return load_fmu(REFERENCE_FMU_PATH / version / "Dahlquist.fmu", kind = "CS",
+                    log_level = 7, log_file_name = str(log_file))
+
+def initialize_cs_model(model):
+    if hasattr(model, "setup_experiment"):
+        model.setup_experiment()
+    model.initialize()
+
+def illegal_calls_logged(log_file):
+    """Returns the illegal call sequences the FMU logged."""
+    return [line for line in log_file.read_text().splitlines() if "Illegal call sequence" in line]
+
+@pytest.mark.parametrize("version", ["2.0", "3.0"])
+class TestTerminateAndFree:
+    def test_no_terminate_after_error(self, version, tmp_path):
+        """Test that an FMU that returned Error is freed without calling Terminate."""
+        # Given
+        log_file = tmp_path / "log.txt"
+        model = load_cs_model_with_log(version, log_file)
+        initialize_cs_model(model)
+        model.do_step(0.0, 0.0) # the step size must be > 0, so the FMU returns Error
+
+        # When
+        del model
+        gc.collect()
+
+        # Then
+        assert illegal_calls_logged(log_file) == []
+
+    def test_terminate_is_not_repeated_when_freed(self, version, tmp_path):
+        """Test that an FMU that was terminated by the user is not terminated again when freed."""
+        # Given
+        log_file = tmp_path / "log.txt"
+        model = load_cs_model_with_log(version, log_file)
+        model.simulate(0.0, 1.0)
+        model.terminate()
+
+        # When
+        del model
+        gc.collect()
+
+        # Then
+        assert illegal_calls_logged(log_file) == []
+
+    def test_reset_after_error_allows_simulation(self, version, tmp_path):
+        """Test that a reset after an Error makes the FMU usable and terminable again."""
+        # Given
+        log_file = tmp_path / "log.txt"
+        model = load_cs_model_with_log(version, log_file)
+        initialize_cs_model(model)
+        model.do_step(0.0, 0.0) # the step size must be > 0, so the FMU returns Error
+        model.reset()
+
+        # When
+        res = model.simulate(0.0, 1.0)
+
+        # Then
+        assert res["time"][-1] == 1.0

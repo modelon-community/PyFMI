@@ -502,7 +502,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
         """ Deallocate allocated memory. """
         self._invoked_dealloc = 1
 
-        if self._initialized_fmu == 1:
+        if self._initialized_fmu == 1 and self._in_error_state == 0:
             FMIL3.fmi3_import_terminate(self._fmu)
 
         if self._allocated_fmu == 1:
@@ -623,6 +623,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
             stop_defined,
             stop_time
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != FMIL3.fmi3_status_ok:
@@ -642,6 +643,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
         cdef FMIL3.fmi3_status_t status
         self._log_handler.capi_start_callback(self._max_log_size_msg_sent, self._current_log_size)
         status = FMIL3.fmi3_import_exit_initialization_mode(self._fmu)
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != FMIL3.fmi3_status_ok:
@@ -712,6 +714,11 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
         else:
             raise NotImplementedError
 
+    cdef void _note_status(self, int status) noexcept:
+        """Notes an Error or Fatal status: the FMU can then only be reset or freed, not terminated."""
+        if status == FMIL3.fmi3_status_error or status == FMIL3.fmi3_status_fatal:
+            self._in_error_state = 1
+
     def terminate(self):
         """ Calls the FMI function fmi3Terminate() on the FMU.
             After this call, any call to a function changing the state of the FMU will fail.
@@ -720,7 +727,10 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
 
         self._log_handler.capi_start_callback(self._max_log_size_msg_sent, self._current_log_size)
         status = FMIL3.fmi3_import_terminate(self._fmu)
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
+
+        self._initialized_fmu = 0
 
         if status != 0:
             raise FMUException("Termination of FMU failed, see log for possible more information.")
@@ -730,6 +740,8 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
         self._log_handler.capi_start_callback(self._max_log_size_msg_sent, self._current_log_size)
         FMIL3.fmi3_import_free_instance(self._fmu)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
+        self._allocated_fmu = 0
+        self._initialized_fmu = 0
 
     def reset(self):
         """ Resets the FMU back to its original state. Note that the environment
@@ -739,6 +751,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
 
         self._log_handler.capi_start_callback(self._max_log_size_msg_sent, self._current_log_size)
         status = FMIL3.fmi3_import_reset(self._fmu)
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
         if status != 0:
             raise FMUException('An error occured when resetting the model, see the log for possible more information')
@@ -750,6 +763,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
 
         # Reseting the allocation flags
         self._initialized_fmu = 0
+        self._in_error_state = 0
 
         # Internal values
         self._eventInfo = FMI3EventInfo()
@@ -830,6 +844,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
             <FMIL3.fmi3_float64_t*> set_value.data,
             np.size(set_value)
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != 0:
@@ -841,6 +856,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
         self._log_handler.capi_start_callback(self._max_log_size_msg_sent, self._current_log_size)
         # XXX: arrays?
         status = FMIL3.fmi3_import_set_float64(self._fmu, vrefs, _size, values, _size)
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
         return status
 
@@ -875,6 +891,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
             <FMIL3.fmi3_float32_t*> set_value.data,
             np.size(set_value)
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != 0:
@@ -911,6 +928,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
             <FMIL3.fmi3_int64_t*> set_value.data,
             np.size(set_value)
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != 0:
@@ -947,6 +965,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
             <FMIL3.fmi3_int32_t*> set_value.data,
             np.size(set_value)
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != 0:
@@ -983,6 +1002,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
             <FMIL3.fmi3_int16_t*> set_value.data,
             np.size(set_value)
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != 0:
@@ -1019,6 +1039,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
             <FMIL3.fmi3_int8_t*> set_value.data,
             np.size(set_value)
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != 0:
@@ -1055,6 +1076,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
             <FMIL3.fmi3_uint64_t*> set_value.data,
             np.size(set_value)
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != 0:
@@ -1091,6 +1113,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
             <FMIL3.fmi3_uint32_t*> set_value.data,
             np.size(set_value)
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != 0:
@@ -1127,6 +1150,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
             <FMIL3.fmi3_uint16_t*> set_value.data,
             np.size(set_value)
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != 0:
@@ -1163,6 +1187,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
             <FMIL3.fmi3_uint8_t*> set_value.data,
             np.size(set_value)
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != 0:
@@ -1199,6 +1224,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
             <FMIL3.fmi3_boolean_t*> set_value.data,
             np.size(set_value)
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != 0:
@@ -1241,6 +1267,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
             val,
             np.size(values)
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         FMIL.free(val)
@@ -1321,6 +1348,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
             <FMIL3.fmi3_int64_t*> set_value.data,
             np.size(set_value)
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != 0:
@@ -1400,6 +1428,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
             <FMIL3.fmi3_float64_t*> output_value.data,
             nref
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != 0:
@@ -1413,6 +1442,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
         self._log_handler.capi_start_callback(self._max_log_size_msg_sent, self._current_log_size)
         # XXX: arrays
         status = FMIL3.fmi3_import_get_float64(self._fmu, vrefs, _size, values, _size)
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
         return status
 
@@ -1454,6 +1484,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
             <FMIL3.fmi3_float32_t*> output_value.data,
             nref
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != 0:
@@ -1499,6 +1530,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
             <FMIL3.fmi3_int64_t*> output_value.data,
             nref
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != 0:
@@ -1544,6 +1576,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
             <FMIL3.fmi3_int32_t*> output_value.data,
             nref
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != 0:
@@ -1589,6 +1622,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
             <FMIL3.fmi3_int16_t*> output_value.data,
             nref
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != 0:
@@ -1634,6 +1668,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
             <FMIL3.fmi3_int8_t*> output_value.data,
             nref
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != 0:
@@ -1679,6 +1714,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
             <FMIL3.fmi3_uint64_t*> output_value.data,
             nref
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != 0:
@@ -1724,6 +1760,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
             <FMIL3.fmi3_uint32_t*> output_value.data,
             nref
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != 0:
@@ -1769,6 +1806,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
             <FMIL3.fmi3_uint16_t*> output_value.data,
             nref
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != 0:
@@ -1814,6 +1852,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
             <FMIL3.fmi3_uint8_t*> output_value.data,
             nref
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != 0:
@@ -1859,6 +1898,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
             <FMIL3.fmi3_boolean_t*> output_value.data,
             nref
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != 0:
@@ -1905,6 +1945,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
             output_value,
             nref
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != 0:
@@ -1956,6 +1997,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
             <FMIL3.fmi3_int64_t*> output_value.data,
             nref
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != 0:
@@ -2811,6 +2853,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
                   <FMIL3.fmi3_value_reference_t*> v_ref.data, np.size(v_ref),
                   <FMIL3.fmi3_float64_t*> dv.data, np.size(dv),
                   <FMIL3.fmi3_float64_t*> dz.data, np.size(dz))
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         return status
@@ -2864,6 +2907,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
 
         self._log_handler.capi_start_callback(self._max_log_size_msg_sent, self._current_log_size)
         status = FMIL3.fmi3_import_set_debug_logging(self._fmu, log, n_cat, val)
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         FMIL.free(val)
@@ -3554,6 +3598,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
 
         self._log_handler.capi_start_callback(self._max_log_size_msg_sent, self._current_log_size)
         status = FMIL3.fmi3_import_get_fmu_state(self._fmu, &(state.fmu_state))
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != FMIL3.fmi3_status_ok:
@@ -3597,12 +3642,14 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
 
         self._log_handler.capi_start_callback(self._max_log_size_msg_sent, self._current_log_size)
         status = FMIL3.fmi3_import_set_fmu_state(self._fmu, internal_state)
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != FMIL3.fmi3_status_ok:
             raise FMUException(
                 'An error occured while trying to set the FMU-state, see the log for possible more information'
             )
+        self._in_error_state = 0
 
         if state._internal_state_variables['time'] is not None:
             self.time = state._internal_state_variables['time']
@@ -3653,6 +3700,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
 
         self._log_handler.capi_start_callback(self._max_log_size_msg_sent, self._current_log_size)
         status = FMIL3.fmi3_import_free_fmu_state(self._fmu, &internal_state)
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != FMIL3.fmi3_status_ok:
@@ -3698,6 +3746,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
 
         self._log_handler.capi_start_callback(self._max_log_size_msg_sent, self._current_log_size)
         status = FMIL3.fmi3_import_serialize_fmu_state(self._fmu, state.fmu_state, <FMIL3.fmi3_byte_t*> serialized_state.data, n_bytes)
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != FMIL3.fmi3_status_ok:
@@ -3736,6 +3785,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
 
         self._log_handler.capi_start_callback(self._max_log_size_msg_sent, self._current_log_size)
         status = FMIL3.fmi3_import_de_serialize_fmu_state(self._fmu, <FMIL3.fmi3_byte_t *> ser_fmu.data, n_byte, &(state.fmu_state))
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != FMIL3.fmi3_status_ok:
@@ -3773,6 +3823,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
 
         self._log_handler.capi_start_callback(self._max_log_size_msg_sent, self._current_log_size)
         status = FMIL3.fmi3_import_serialized_fmu_state_size(self._fmu, state.fmu_state, &n_bytes)
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != FMIL3.fmi3_status_ok:
@@ -3902,6 +3953,7 @@ cdef class FMUModelCS3(FMUModelBase3):
 
         self._instantiated_with_early_return = earlyReturnAllowed
         self._allocated_fmu = 1
+        self._in_error_state = 0
 
     cpdef _get_time(self):
         """
@@ -3982,6 +4034,7 @@ cdef class FMUModelCS3(FMUModelBase3):
             &earlyReturn,
             &lastSuccessfulTime
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if not log_open and self.get_log_level() > 2:
@@ -4061,6 +4114,7 @@ cdef class FMUModelCS3(FMUModelBase3):
                     <FMIL3.fmi3_value_reference_t*> value_refs.data, np.size(value_refs),
                     <FMIL3.fmi3_int32_t*> orders.data,
                     <FMIL3.fmi3_float64_t*> values.data, np.size(values))
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         return status
@@ -4281,12 +4335,14 @@ cdef class FMUModelME3(FMUModelBase3):
 
         self._log_handler.capi_start_callback(self._max_log_size_msg_sent, self._current_log_size)
         status = FMIL3.fmi3_import_get_number_of_event_indicators(self._fmu, &self._nEventIndicators)
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
         if status != FMIL3.fmi3_status_ok:
             raise InvalidFMUException("The FMU could not be instantiated, error retrieving number of event indicators.")
 
         self._log_handler.capi_start_callback(self._max_log_size_msg_sent, self._current_log_size)
         status = FMIL3.fmi3_import_get_number_of_continuous_states(self._fmu, &self._nContinuousStates)
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
         if status != FMIL3.fmi3_status_ok:
             raise InvalidFMUException("The FMU could not be instantiated, error retrieving number of continuous states.")
@@ -4318,6 +4374,7 @@ cdef class FMUModelME3(FMUModelBase3):
         cdef int status
         self._log_handler.capi_start_callback(self._max_log_size_msg_sent, self._current_log_size)
         status = FMIL3.fmi3_import_set_time(self._fmu, t)
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != 0:
@@ -4369,12 +4426,14 @@ cdef class FMUModelME3(FMUModelBase3):
             raise FMUException('Failed to instantiate the model. See the log for possibly more information.')
 
         self._allocated_fmu = 1
+        self._in_error_state = 0
 
     def enter_continuous_time_mode(self):
         """ Enter continuous time mode by calling the low level FMI function fmi3EnterContinuousTimeMode. """
         cdef FMIL3.fmi3_status_t status
         self._log_handler.capi_start_callback(self._max_log_size_msg_sent, self._current_log_size)
         status = FMIL3.fmi3_import_enter_continuous_time_mode(self._fmu)
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != FMIL3.fmi3_status_ok:
@@ -4385,6 +4444,7 @@ cdef class FMUModelME3(FMUModelBase3):
         if self._nEventIndicators > 0: # do not call if there are no event indicators
             self._log_handler.capi_start_callback(self._max_log_size_msg_sent, self._current_log_size)
             status = FMIL3.fmi3_import_get_event_indicators(self._fmu, &values[0], self._nEventIndicators)
+            self._note_status(status)
             self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
         return status
 
@@ -4457,6 +4517,7 @@ cdef class FMUModelME3(FMUModelBase3):
         cdef FMIL3.fmi3_status_t status
         self._log_handler.capi_start_callback(self._max_log_size_msg_sent, self._current_log_size)
         status = FMIL3.fmi3_import_enter_event_mode(self._fmu)
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != FMIL3.fmi3_status_ok:
@@ -4496,6 +4557,7 @@ cdef class FMUModelME3(FMUModelBase3):
                 &self._event_info_values_of_continuous_states_changed,
                 &self._event_info_next_event_time_defined,
                 &self._event_info_next_event_time)
+            self._note_status(status)
             self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
             if status != FMIL3.fmi3_status_ok:
                 raise FMUException('Failed to update the events at time: %E.'%self.time)
@@ -4511,6 +4573,7 @@ cdef class FMUModelME3(FMUModelBase3):
                     &self._event_info_values_of_continuous_states_changed,
                     &self._event_info_next_event_time_defined,
                     &self._event_info_next_event_time)
+                self._note_status(status)
                 self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
                 tmp_nominals_continuous_states_changed |= self._event_info_nominals_of_continuous_states_changed
@@ -4526,6 +4589,7 @@ cdef class FMUModelME3(FMUModelBase3):
         cdef FMIL3.fmi3_status_t status
         self._log_handler.capi_start_callback(self._max_log_size_msg_sent, self._current_log_size)
         status = FMIL3.fmi3_import_get_nominals_of_continuous_states(self._fmu, xnominal, nx)
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
         return status
 
@@ -4575,6 +4639,7 @@ cdef class FMUModelME3(FMUModelBase3):
         if self._nContinuousStates > 0:
             self._log_handler.capi_start_callback(self._max_log_size_msg_sent, self._current_log_size)
             status = FMIL3.fmi3_import_get_derivatives(self._fmu, &values[0], self._nContinuousStates)
+            self._note_status(status)
             self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
             return status
         else:
@@ -4757,6 +4822,7 @@ cdef class FMUModelME3(FMUModelBase3):
             enter_event_mode,
             terminate_simulation
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         self._last_accepted_time = self._get_time()
@@ -4789,6 +4855,7 @@ cdef class FMUModelME3(FMUModelBase3):
             &enterEventMode,
             &terminateSimulation
         )
+        self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
         if status != FMIL3.fmi3_status_ok:
@@ -4803,6 +4870,7 @@ cdef class FMUModelME3(FMUModelBase3):
         if self._nContinuousStates > 0:
             self._log_handler.capi_start_callback(self._max_log_size_msg_sent, self._current_log_size)
             status = FMIL3.fmi3_import_get_continuous_states(self._fmu, &ndx[0] ,self._nContinuousStates)
+            self._note_status(status)
             self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
             return status
         else:
@@ -4832,6 +4900,7 @@ cdef class FMUModelME3(FMUModelBase3):
         if self._nContinuousStates > 0:
             self._log_handler.capi_start_callback(self._max_log_size_msg_sent, self._current_log_size)
             status = FMIL3.fmi3_import_set_continuous_states(self._fmu, &ndx[0], self._nContinuousStates)
+            self._note_status(status)
             self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
             return status
         else:
