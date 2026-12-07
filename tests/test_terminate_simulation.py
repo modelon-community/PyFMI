@@ -22,7 +22,7 @@ import pytest
 
 from pyfmi.fmi2 import FMUModelME2, FMUModelCS2, FMI2_TERMINATED, FMI2_LAST_SUCCESSFUL_TIME
 from pyfmi.fmi3 import FMUModelME3, FMUModelCS3
-from pyfmi.fmi1 import FMI_DISCARD
+from pyfmi.fmi1 import FMI_DISCARD, FMI_WARNING
 from pyfmi.exceptions import FMUException
 from pyfmi import load_fmu
 
@@ -288,3 +288,22 @@ class TestTerminateWhenFmuAsks:
 
         # Then
         assert illegal_calls_logged(log_file) == []
+
+class WarnInEveryStep:
+    """Returns Warning from every completed communication step."""
+    def do_step(self, current_t, step_size, new_step = True):
+        status = super().do_step(current_t, step_size, new_step)
+        return FMI_WARNING if status == 0 else status
+
+class TestWarningStatus:
+    @pytest.mark.parametrize("model_class", [FMUModelCS2, FMUModelCS3])
+    def test_warning_from_do_step_does_not_end_simulation(self, model_class):
+        """Test that a Co-Simulation step that returns Warning counts as completed."""
+        # Given
+        model = load_model(model_class, "Dahlquist.fmu", WarnInEveryStep)
+
+        # When
+        res = model.simulate(0.0, 1.0)
+
+        # Then
+        assert res["time"][-1] == 1.0

@@ -626,7 +626,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
         self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
-        if status != FMIL3.fmi3_status_ok:
+        if status > FMIL3.fmi3_status_warning:
             raise FMUException("Failed to enter initialization mode")
 
         self._has_entered_init_mode = True
@@ -646,7 +646,7 @@ cdef class FMUModelBase3(FMI_BASE.ModelBase):
         self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
-        if status != FMIL3.fmi3_status_ok:
+        if status > FMIL3.fmi3_status_warning:
             raise FMUException("Failed to exit initialization mode")
 
     def get_variable_declared_type(self, variable_name):
@@ -4040,7 +4040,7 @@ cdef class FMUModelCS3(FMUModelBase3):
         if not log_open and self.get_log_level() > 2:
             self._close_log_file()
 
-        if status != FMIL3.fmi3_status_ok:
+        if status > FMIL3.fmi3_status_warning:
             return status
         # On a fully completed step the reached time is current_t + step_size;
         # lastSuccessfulTime is only meaningful when the FMU returns early.
@@ -4377,7 +4377,7 @@ cdef class FMUModelME3(FMUModelBase3):
         self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
-        if status != 0:
+        if status > FMIL3.fmi3_status_warning:
             raise FMUException('Failed to set the time.')
         self._t = t
 
@@ -4436,7 +4436,7 @@ cdef class FMUModelME3(FMUModelBase3):
         self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
-        if status != FMIL3.fmi3_status_ok:
+        if status > FMIL3.fmi3_status_warning:
             raise FMUException("Failed to enter continuous time mode")
 
     cdef FMIL3.fmi3_status_t _get_event_indicators(self, FMIL3.fmi3_float64_t[:] values):
@@ -4468,7 +4468,7 @@ cdef class FMUModelME3(FMUModelBase3):
 
         status = self._get_event_indicators(values)
 
-        if status != FMIL3.fmi3_status_ok:
+        if status > FMIL3.fmi3_status_warning:
             raise FMUException('Failed to get the event indicators at time: %E.'%self.time)
 
         return values
@@ -4520,7 +4520,7 @@ cdef class FMUModelME3(FMUModelBase3):
         self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
-        if status != FMIL3.fmi3_status_ok:
+        if status > FMIL3.fmi3_status_warning:
             raise FMUException("Failed to enter event mode")
 
     def event_update(self, intermediateResult = False):
@@ -4559,7 +4559,7 @@ cdef class FMUModelME3(FMUModelBase3):
                 &self._event_info_next_event_time)
             self._note_status(status)
             self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
-            if status != FMIL3.fmi3_status_ok:
+            if status > FMIL3.fmi3_status_warning:
                 raise FMUException('Failed to update the events at time: %E.'%self.time)
         else:
             self._event_info_new_discrete_states_needed = FMIL3.fmi3_true
@@ -4578,7 +4578,7 @@ cdef class FMUModelME3(FMUModelBase3):
 
                 tmp_nominals_continuous_states_changed |= self._event_info_nominals_of_continuous_states_changed
                 tmp_values_continuous_states_changed |= self._event_info_values_of_continuous_states_changed
-                if status != FMIL3.fmi3_status_ok:
+                if status > FMIL3.fmi3_status_warning:
                     raise FMUException('Failed to update the events at time: %E.'%self.time)
 
             # Values changed at least once during event iteration
@@ -4668,7 +4668,7 @@ cdef class FMUModelME3(FMUModelBase3):
 
         status = self._get_derivatives(values)
 
-        if status != FMIL3.fmi3_status_ok:
+        if status > FMIL3.fmi3_status_warning:
             raise FMUException('Failed to get the derivative values at time: %E.'%self.time)
 
         return values
@@ -4858,7 +4858,7 @@ cdef class FMUModelME3(FMUModelBase3):
         self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
-        if status != FMIL3.fmi3_status_ok:
+        if status > FMIL3.fmi3_status_warning:
             raise FMUException('Failed to call FMI completed integrator step at time: %E.' % self.time)
 
         self._last_accepted_time = self._get_time()
@@ -4890,7 +4890,7 @@ cdef class FMUModelME3(FMUModelBase3):
 
         status = self._get_continuous_states_fmil(ndx)
 
-        if status != 0:
+        if status > FMIL3.fmi3_status_warning:
             raise FMUException('Failed to retrieve the continuous states.')
 
         return ndx

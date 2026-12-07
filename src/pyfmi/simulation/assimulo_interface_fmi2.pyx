@@ -32,6 +32,7 @@ import scipy.sparse as sps
 from timeit import default_timer as timer
 
 cimport pyfmi.fmil_import as FMIL
+cimport pyfmi.fmil2_import as FMIL2
 cimport pyfmi.fmi2 as FMI2
 from pyfmi.fmi2 import FMI2_REAL, FMI2_INPUT
 from pyfmi.common.diagnostics import EventType
@@ -260,7 +261,7 @@ cdef class FMIODE2(cExplicit_Problem):
             # Evaluating the rhs
             if self.model_me2_instance:
                 status = self.model_me2._get_derivatives(self._state_temp_1)
-                if status != 0:
+                if status > FMIL2.fmi2_status_warning:
                     raise AssimuloRecoverableError
 
                 if self._f_nbr != 0 and self._extra_f_nbr == 0:
@@ -354,7 +355,7 @@ cdef class FMIODE2(cExplicit_Problem):
         if self.model_me2_instance:
             status = self.model_me2._get_event_indicators(self._event_temp_1)
 
-            if status != 0:
+            if status > FMIL2.fmi2_status_warning:
                 raise FMUException('Failed to get the event indicators at time: %E.'%t)
 
             return self._event_temp_1
@@ -392,7 +393,7 @@ cdef class FMIODE2(cExplicit_Problem):
             if self.model_me2_instance:
                 status = self.model_me2._get_derivatives(self._state_temp_1)
 
-                if status != 0:
+                if status > FMIL2.fmi2_status_warning:
                     raise FMUException('Failed to get the derivatives at time: %E during handling of the result.'%t)
             else:
                 rhs = self._model.get_derivatives()
@@ -430,7 +431,7 @@ cdef class FMIODE2(cExplicit_Problem):
             if self.model_me2_instance:
                 status = self.model_me2._get_derivatives(self._state_temp_1)
 
-                if status != 0:
+                if status > FMIL2.fmi2_status_warning:
                     raise FMUException('Failed to get the derivatives at time: %E during handling of the event.'%solver.t,)
             else:
                 rhs = self._model.get_derivatives()
@@ -683,7 +684,7 @@ cdef class FMIODE2(cExplicit_Problem):
 
         if self.model_me2_instance:
             status = self.model_me2._completed_integrator_step(&enter_event_mode, &terminate_simulation)
-            if status != 0:
+            if status > FMIL2.fmi2_status_warning:
                 raise FMUException('Failed to call FMI completed step at time: %E.'%solver.t)
         else:
             enter_event_mode, terminate_simulation = self._model.completed_integrator_step()

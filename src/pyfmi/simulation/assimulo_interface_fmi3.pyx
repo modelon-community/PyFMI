@@ -262,7 +262,7 @@ cdef class FMIODE3(cExplicit_Problem):
             # Evaluating the rhs
             if self.model_me3_instance:
                 status = self.model_me3._get_derivatives(self._state_temp_1)
-                if status != 0:
+                if status > FMIL3.fmi3_status_warning:
                     raise AssimuloRecoverableError
 
                 if self._f_nbr != 0 and self._extra_f_nbr == 0:
@@ -352,7 +352,7 @@ cdef class FMIODE3(cExplicit_Problem):
         if self.model_me3_instance:
             status = self.model_me3._get_event_indicators(self._event_temp_1)
 
-            if status != 0:
+            if status > FMIL3.fmi3_status_warning:
                 raise FMUException('Failed to get the event indicators at time: %E.'%t)
 
             return self._event_temp_1
@@ -384,7 +384,7 @@ cdef class FMIODE3(cExplicit_Problem):
             if self.model_me3_instance:
                 status = self.model_me3._get_derivatives(self._state_temp_1)
 
-                if status != FMIL3.fmi3_status_ok:
+                if status > FMIL3.fmi3_status_warning:
                     raise FMUException('Failed to get the derivatives at time: %E during handling of the result.'%t)
             else:
                 rhs = self._model.get_derivatives()
@@ -420,7 +420,7 @@ cdef class FMIODE3(cExplicit_Problem):
             if self.model_me3_instance:
                 status = self.model_me3._get_derivatives(self._state_temp_1)
 
-                if status != 0:
+                if status > FMIL3.fmi3_status_warning:
                     raise FMUException('Failed to get the derivatives at time: %E during handling of the event.'%solver.t,)
             else:
                 rhs = self._model.get_derivatives()
@@ -555,7 +555,7 @@ cdef class FMIODE3(cExplicit_Problem):
         if self.model_me3_instance:
             # TODO: Revisit "no_set_FMU_state_prior_to_current_point", first input
             status = self.model_me3._completed_integrator_step(True, &enter_event_mode, &terminate_simulation)
-            if status != FMIL3.fmi3_status_ok:
+            if status > FMIL3.fmi3_status_warning:
                 raise FMUException('Failed to call FMI completed integrator step at time: %E.' % solver.t)
         else:
             enter_event_mode, terminate_simulation = self._model.completed_integrator_step()

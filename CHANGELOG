@@ -24,6 +24,9 @@
     * FMI 2 and FMI 3: `simulate()` now calls `terminate()` when the FMU ends the simulation before the final time
       (`terminateSimulation`, or `fmi2Terminated` after a discarded Co-Simulation step), as the FMI standard asks.
       The final values can still be read with `get`. A simulation that reaches the final time does not terminate the FMU.
+    * FMI 2 and FMI 3: a Warning status from the FMU no longer ends a simulation. It counts as success in
+      initialization, in the Model Exchange calls during integration and event handling, and in Co-Simulation steps.
+      The FMU logs the warning message itself.
 
 --- PyFMI-2.24.0 ---
     * Now requires Assimulo >= 3.9.0.

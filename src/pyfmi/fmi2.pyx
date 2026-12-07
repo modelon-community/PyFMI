@@ -1202,7 +1202,7 @@ cdef class FMUModelBase2(FMI_BASE.ModelBase):
         self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
-        if status != 0:
+        if status > FMIL2.fmi2_status_warning:
             raise FMUException('Failed to setup the experiment.')
 
         self._defined_stop_time = stop_time if stop_time_defined else None
@@ -4399,7 +4399,7 @@ cdef class FMUModelME2(FMUModelBase2):
         self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
-        if status != 0:
+        if status > FMIL2.fmi2_status_warning:
             raise FMUException('Failed to set the time.')
         self._t = t
 
@@ -4460,7 +4460,7 @@ cdef class FMUModelME2(FMUModelBase2):
         self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
-        if status != 0:
+        if status > FMIL2.fmi2_status_warning:
             raise FMUException('Failed to enter event mode.')
 
     def enter_continuous_time_mode(self):
@@ -4474,7 +4474,7 @@ cdef class FMUModelME2(FMUModelBase2):
         self._note_status(status)
         self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
 
-        if status != 0:
+        if status > FMIL2.fmi2_status_warning:
             raise FMUException('Failed to enter continuous time mode.')
 
     cdef int _get_event_indicators(self, FMIL2.fmi2_real_t[:] values):
@@ -4511,7 +4511,7 @@ cdef class FMUModelME2(FMUModelBase2):
 
         status = self._get_event_indicators(values)
 
-        if status != 0:
+        if status > FMIL2.fmi2_status_warning:
             raise FMUException('Failed to get the event indicators at time: %E.'%self.time)
 
         return values
@@ -4545,7 +4545,7 @@ cdef class FMUModelME2(FMUModelBase2):
             status = FMIL2.fmi2_import_new_discrete_states(self._fmu, &self._eventInfo)
             self._note_status(status)
             self._log_handler.capi_end_callback(self._max_log_size_msg_sent, self._current_log_size)
-            if status != 0:
+            if status > FMIL2.fmi2_status_warning:
                 raise FMUException('Failed to update the events at time: %E.'%self.time)
         else:
             tmp_values_continuous_states_changed   = 0
@@ -4562,7 +4562,7 @@ cdef class FMUModelME2(FMUModelBase2):
                     tmp_nominals_continuous_states_changed = 1
                 if self._eventInfo.valuesOfContinuousStatesChanged:
                     tmp_values_continuous_states_changed = 1
-                if status != 0:
+                if status > FMIL2.fmi2_status_warning:
                     raise FMUException('Failed to update the events at time: %E.'%self.time)
 
             # If the values in the event struct have been overwritten.
@@ -4673,7 +4673,7 @@ cdef class FMUModelME2(FMUModelBase2):
 
         self._last_accepted_time = self._get_time()
 
-        if status != 0:
+        if status > FMIL2.fmi2_status_warning:
             raise FMUException('Failed to call FMI completed step at time: %E.'%self.time)
 
         return enterEventMode==FMI2_TRUE, terminateSimulation==FMI2_TRUE
@@ -4701,7 +4701,7 @@ cdef class FMUModelME2(FMUModelBase2):
         cdef np.ndarray[FMIL2.fmi2_real_t, ndim=1, mode='c'] ndx = np.zeros(self._nContinuousStates, dtype=np.double)
         status = self._get_continuous_states_fmil(ndx)
 
-        if status != 0:
+        if status > FMIL2.fmi2_status_warning:
             raise FMUException('Failed to retrieve the continuous states.')
 
         return ndx
@@ -4826,7 +4826,7 @@ cdef class FMUModelME2(FMUModelBase2):
 
         status = self._get_derivatives(values)
 
-        if status != 0:
+        if status > FMIL2.fmi2_status_warning:
             raise FMUException('Failed to get the derivative values at time: %E.'%self.time)
 
         return values
