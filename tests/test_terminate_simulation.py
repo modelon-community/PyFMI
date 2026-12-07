@@ -19,12 +19,15 @@ from pathlib import Path
 
 import pytest
 
-from pyfmi.fmi2 import FMUModelME2
+from pyfmi.fmi2 import FMUModelME2, FMUModelCS2, FMI2_TERMINATED, FMI2_LAST_SUCCESSFUL_TIME
 from pyfmi.fmi3 import FMUModelME3
+from pyfmi.fmi1 import FMI_DISCARD
+from pyfmi.exceptions import FMUException
 
 REFERENCE_FMU_PATH = Path(__file__).parent / 'files' / 'reference_fmus'
 REFERENCE_FMU_PATHS = {
     FMUModelME2: REFERENCE_FMU_PATH / '2.0',
+    FMUModelCS2: REFERENCE_FMU_PATH / '2.0',
     FMUModelME3: REFERENCE_FMU_PATH / '3.0',
 }
 
@@ -49,6 +52,32 @@ class TerminateInCompletedStep:
     def enter_event_mode(self):
         self.event_mode_entered_at.append(self.time)
         super().enter_event_mode()
+
+DISCARD_TIME = 0.55 # inside the step from 0.5 to 0.6 with ncp = 10 on [0, 1]
+
+class DiscardStep:
+    """Discards the communication step that contains DISCARD_TIME, after computing up to it."""
+    terminated = True
+
+    def do_step(self, current_t, step_size, new_step = True):
+        if current_t < DISCARD_TIME < current_t + step_size:
+            super().do_step(current_t, DISCARD_TIME - current_t, new_step)
+            return FMI_DISCARD
+        return super().do_step(current_t, step_size, new_step)
+
+    def get_real_status(self, status_kind):
+        if status_kind == FMI2_LAST_SUCCESSFUL_TIME:
+            return DISCARD_TIME
+        return super().get_real_status(status_kind)
+
+    def get_boolean_status(self, status_kind):
+        if status_kind == FMI2_TERMINATED:
+            return self.terminated
+        return super().get_boolean_status(status_kind)
+
+class DiscardStepWithoutTerminating(DiscardStep):
+    """Discards the communication step that contains DISCARD_TIME and does not terminate."""
+    terminated = False
 
 def load_model(model_class, fmu, *behaviours):
     """Loads a reference FMU as model_class, with the given behaviours mixed in."""
@@ -97,3 +126,24 @@ class TestModelExchangeTerminateSimulation:
         # Then
         assert res["time"][-1] == STAIR_TERMINATE_TIME
         assert res["counter"][-1] == STAIR_FINAL_COUNTER
+
+class TestCoSimulationDiscard:
+    def test_discard_with_terminated_ends_result_at_last_successful_time(self):
+        """Test that a discarded step with fmi2Terminated ends the result at fmi2LastSuccessfulTime."""
+        # Given
+        model = load_model(FMUModelCS2, "Dahlquist.fmu", DiscardStep)
+
+        # When
+        res = model.simulate(0.0, 1.0, options = {"ncp": 10})
+
+        # Then
+        assert res["time"][-1] == DISCARD_TIME
+
+    def test_discard_without_terminated_raises(self):
+        """Test that a discarded step without fmi2Terminated raises, as the step cannot be repeated."""
+        # Given
+        model = load_model(FMUModelCS2, "Dahlquist.fmu", DiscardStepWithoutTerminating)
+
+        # When, Then
+        with pytest.raises(FMUException, match = "discarded the communication step"):
+            model.simulate(0.0, 1.0, options = {"ncp": 10})

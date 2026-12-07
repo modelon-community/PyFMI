@@ -25,7 +25,7 @@ import numpy as np
 import scipy.optimize as spopt
 
 from pyfmi.fmi1 import FMUModelME1, FMUModelCS1, FMI_OK, FMI_ERROR, FMI_DISCARD, FMI1_LAST_SUCCESSFUL_TIME # TODO
-from pyfmi.fmi2 import FMUModelME2, FMUModelCS2, FMI2_INPUT, FMI2_LAST_SUCCESSFUL_TIME
+from pyfmi.fmi2 import FMUModelME2, FMUModelCS2, FMI2_INPUT, FMI2_LAST_SUCCESSFUL_TIME, FMI2_TERMINATED
 from pyfmi.fmi3 import FMUModelME3, FMUModelCS3
 from pyfmi.fmi_coupled import CoupledFMUModelME2
 from pyfmi.fmi_extended import FMUModelME1Extended
@@ -1038,15 +1038,20 @@ class FMICSAlg(AlgorithmBase):
         """Return (true, <termination_time>) if terminated, (False, 0) else.
         Raise exception in case of error returns."""
         if status != FMI_OK:
-            if status == FMI_DISCARD and isinstance(self.model, (FMUModelCS1, FMUModelCS2)):
+            if status == FMI_DISCARD and isinstance(self.model, FMUModelCS1):
                 try:
-                    if isinstance(self.model, FMUModelCS1):
-                        last_time = self.model.get_real_status(FMI1_LAST_SUCCESSFUL_TIME)
-                    else:
-                        last_time = self.model.get_real_status(FMI2_LAST_SUCCESSFUL_TIME)
+                    last_time = self.model.get_real_status(FMI1_LAST_SUCCESSFUL_TIME)
                     return True, last_time
                 except FMUException:
                     pass
+            elif status == FMI_DISCARD and isinstance(self.model, FMUModelCS2):
+                # A discarded step either ends the simulation or asks for a smaller step.
+                if not self.model.get_boolean_status(FMI2_TERMINATED):
+                    raise FMUException(
+                        "The FMU discarded the communication step ending at time %E without terminating "
+                        "the simulation. Communication steps are not repeated with a smaller step size. "
+                        "See the log for more information."%self.model.time)
+                return True, self.model.get_real_status(FMI2_LAST_SUCCESSFUL_TIME)
             else: # status = error || fatal || (discard && FMI3)
                 raise FMUException("The simulation failed. See the log for more information. Return flag %d."%status)
         elif isinstance(self.model, FMUModelCS3):

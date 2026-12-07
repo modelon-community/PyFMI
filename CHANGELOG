@@ -15,6 +15,9 @@
       Before, the request was ignored. The completed step is the last result point.
     * Model Exchange simulations now raise an `FMUException` when `completed_integrator_step` fails,
       also for `FMUModelME2` and `FMUModelME3` instances. Before, only subclasses checked the status.
+    * FMI 2 Co-Simulation: a communication step that the FMU discards now ends the simulation only if
+      the FMU reports `fmi2Terminated`. Otherwise an `FMUException` is raised, since PyFMI does not repeat
+      steps with a smaller step size. Before, any discarded step ended the simulation without an error.
 
 --- PyFMI-2.24.0 ---
     * Now requires Assimulo >= 3.9.0.
