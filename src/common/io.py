@@ -1496,15 +1496,11 @@ class ResultDymolaBinary(ResultDymola):
     def _get_diagnostics_trajectory(self, data_index, start_index = 0, stop_index = None):
         """ Returns trajectory for the diagnostics variable that corresponds to index 'data_index'. """
         self._verify_file_data()
-        # caching
-        current_data       = self._data_3.get(data_index, None)
-        nbr_diag_points    = int(self._data_3_info.shape[0])
-        if self._can_use_partial_cache(current_data, stop_index, nbr_diag_points):
-            return self._data_3[data_index][start_index:stop_index]
-        self._data_3[data_index] = self._read_trajectory_data(data_index, True, start_index, stop_index)
+        if data_index not in self._data_3:
+            self._data_3[data_index] = self._read_trajectory_data(data_index, True)
         return self._data_3[data_index][start_index:stop_index]
 
-    def _read_trajectory_data(self, data_index, read_diag_data, start_index = 0, stop_index = None):
+    def _read_trajectory_data(self, data_index, read_diag_data):
         """ Reads corresponding trajectory data for variable with index 'data_index',
             note that 'read_diag_data' is a boolean used when this function is invoked for
             diagnostic variables.
@@ -1519,8 +1515,6 @@ class ResultDymolaBinary(ResultDymola):
 
         nbr_diag_points    = int(self._data_3_info.shape[0])
         nbr_diag_variables = int(self._data_4_info.shape[0])
-
-        # TODO account for start_index and stop_index
 
         data, self._file_pos_model_var, self._file_pos_diag_var = fmi_util.read_diagnostics_trajectory(
             encode(self._fname),
@@ -1540,29 +1534,24 @@ class ResultDymolaBinary(ResultDymola):
 
         return data
 
-    def _get_interpolated_trajectory(self, data_index: int, start_index: int = 0, stop_index: Union[int, None] = None) -> Trajectory:
+    def _get_interpolated_trajectory(self, data_index: int, start_index: int = 0, stop_index: Union[int, None] = None) -> np.ndarray:
         """ Returns an interpolated trajectory for variable of corresponding index 'data_index'. """
         self._verify_file_data()
 
-        current_data       = self._data_2.get(data_index, None)
-        nbr_diag_points    = int(self._data_3_info.shape[0])
-        if self._can_use_partial_cache(current_data, stop_index, nbr_diag_points):
-            return self._data_2[data_index][start_index:stop_index]
+        if data_index not in self._data_2:
+            # Interpolate the full trajectory since _read_trajectory_data always reads all points
+            diag_time_vector = self._get_diagnostics_trajectory(0)
+            time_vector      = self._read_trajectory_data(0, False)
+            data             = self._read_trajectory_data(data_index, False)
 
-        # Interpolate the full trajectory since _read_trajectory_data always reads all points
-        diag_time_vector = self._get_diagnostics_trajectory(0)
-        time_vector      = self._read_trajectory_data(0, False)
-        data             = self._read_trajectory_data(data_index, False)
+            n = min(len(time_vector), len(data)) # safety for reading with allow_file_updates = True
+            if n == 1: # length 1 would lead to issues in interpolation
+                self._data_2[data_index] = data[:n]
+            else:
+                f = scipy.interpolate.interp1d(time_vector[:n], data[:n], fill_value = "extrapolate")
+                self._data_2[data_index] = f(diag_time_vector)
 
-        n = min(len(time_vector), len(data)) # safety for reading with allow_file_updates = True
-        if n == 1: # length 1 would lead to issues in interpolation
-            data_x = data[:n]
-        else:
-            f = scipy.interpolate.interp1d(time_vector[:n], data[:n], fill_value = "extrapolate")
-            data_x = f(diag_time_vector)
-
-        self._data_2[data_index] = data_x
-        return data_x[start_index:stop_index]
+        return self._data_2[data_index][start_index:stop_index]
 
     def _get_description(self):
         if not self._description:
@@ -1707,15 +1696,6 @@ class ResultDymolaBinary(ResultDymola):
 
             Returns::
                 Tuple: (dict of trajectories with keys corresponding to variable names, next start index (non-negative))
-        """
-
-        """
-            TODO:
-            For [start_index, stop_index] we can do performance improvements
-            since methods such as _get_trajectory, get_diagnostics_trajectory
-            and _get_interpolated_trajectory always retrieve the full
-            trajectory which is then sliced, here. Instead we can account for
-            start_index and stop_index and reduce the time spent reading unused data points.
         """
         if isinstance(start_index, int) and isinstance(stop_index, int) and stop_index < start_index:
             raise ValueError(f"Invalid values for {start_index=} and {stop_index=}, " + \
