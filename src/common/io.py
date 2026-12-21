@@ -1447,25 +1447,16 @@ class ResultDymolaBinary(ResultDymola):
         
         return name_dict
 
-    def _can_use_partial_cache(self, partial_trajectory: Union[np.ndarray, None],
-                               stop_index: Union[int, None],
-                               total_points: int) -> bool:
-        """Check if a cached trajectory, which always starts at index 0, reaches stop_index."""
-        if partial_trajectory is None:
-            return False
-        stop_index = total_points if stop_index is None else min(stop_index, total_points)
-        return len(partial_trajectory) >= stop_index
-
     def _get_trajectory(self, data_index, start_index = 0, stop_index = None):
         if isinstance(self._data_2, dict):
             self._verify_file_data()
 
-            # caching
-            current_data = self._data_2.get(data_index, None)
-            nbr_points     = self._data_2_info["nbr_points"]
+            nbr_points = self._data_2_info["nbr_points"]
             start_index, stop_index = _clamp_indicies(nbr_points, start_index, stop_index)
-            if self._can_use_partial_cache(current_data, stop_index, nbr_points):
-                return self._data_2[data_index][start_index:stop_index]
+            # Only reads from index 0 are cached, so a cached trajectory is a prefix of the full one
+            cached_trajectory = self._data_2.get(data_index)
+            if cached_trajectory is not None and len(cached_trajectory) >= stop_index:
+                return cached_trajectory[start_index:stop_index]
 
             file_position  = self._data_2_info["file_position"]
             sizeof_type    = self._data_2_info["sizeof_type"]
