@@ -1,5 +1,7 @@
 --- CHANGELOG ---
 --- PyFMI-FUTURE ---
+    * Fixed caching of pages read with `ResultDymolaBinary.get_variables_data`. A later read, of another page or
+      of the full trajectory, could return values from the cached page instead of the requested ones.
 
 --- PyFMI-2.24.0 ---
     * Now requires Assimulo >= 3.9.0.
