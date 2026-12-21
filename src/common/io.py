@@ -1449,15 +1449,11 @@ class ResultDymolaBinary(ResultDymola):
 
     def _can_use_partial_cache(self, partial_trajectory: Union[np.ndarray, None],
                                stop_index: Union[int, None],
-                               total_points: Union[int, None] = None) -> bool:
-        """Check if (partial) trajectory length is sufficent, or new data needs to be read."""
+                               total_points: int) -> bool:
+        """Check if a cached trajectory, which always starts at index 0, reaches stop_index."""
         if partial_trajectory is None:
             return False
-        if not self._allow_file_updates:
-            return True
-        if stop_index is None:
-            # Unbounded reads can re-use cache if there were no updates
-            return total_points is not None and len(partial_trajectory) == total_points
+        stop_index = total_points if stop_index is None else min(stop_index, total_points)
         return len(partial_trajectory) >= stop_index
 
     def _get_trajectory(self, data_index, start_index = 0, stop_index = None):
@@ -1483,7 +1479,7 @@ class ResultDymolaBinary(ResultDymola):
             start_index = min(start_index, stop_index)
             new_nbr_points = stop_index - start_index
 
-            self._data_2[data_index] = fmi_util.read_trajectory(
+            trajectory = fmi_util.read_trajectory(
                 encode(self._fname),
                 data_index,
                 new_file_position,
@@ -1491,8 +1487,9 @@ class ResultDymolaBinary(ResultDymola):
                 int(new_nbr_points),
                 int(nbr_variables)
             )
-
-            return self._data_2[data_index]
+            if start_index == 0:
+                self._data_2[data_index] = trajectory
+            return trajectory
         else:
             return self._data_2[data_index,:]
 
@@ -1564,8 +1561,9 @@ class ResultDymolaBinary(ResultDymola):
             data_x = f(diag_time_vector)
 
         # note that we dont need to slice here because diag_time_vector is already sliced accordingly
-        self._data_2[data_index] = data_x
-        return self._data_2[data_index]
+        if start_index == 0:
+            self._data_2[data_index] = data_x
+        return data_x
 
     def _get_description(self):
         if not self._description:

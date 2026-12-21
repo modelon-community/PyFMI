@@ -604,6 +604,18 @@ def result_reader_cls(request) -> ResultReaderFactory:
 def double_pendulum_mat_file():
     return os.path.join(file_path, "files", "Results", "DoublePendulum.mat")
 
+@pytest.fixture(scope="module", params=[False, True], ids=["no_diagnostics", "dynamic_diagnostics"])
+def bouncing_ball_result_file(request, tmp_path_factory) -> str:
+    fmu = Dummy_FMUModelME2(
+        [],
+        os.path.join(file_path, "files", "FMUs", "XML", "ME2.0", "bouncingBall.fmu"), _connect_dll=False
+    )
+    opts = fmu.simulate_options()
+    opts["dynamic_diagnostics"] = request.param
+    opts["result_file_name"] = str(tmp_path_factory.mktemp("bouncing_ball") / "result.mat")
+    fmu.simulate(options = opts)
+    return opts["result_file_name"]
+
 
 @pytest.mark.assimulo
 class TestResultFileBinary:
@@ -2065,6 +2077,50 @@ class TestResultDymolaBinary:
         part_traj_2 = rdb.get_variables_data([var_name], start_index = 2, stop_index = 8)[0][var_name].x
         assert len(set(part_traj_2)) > 1 # some trajectories might be constant and thus not suitable for testing
         np.testing.assert_array_equal(part_traj_2, rdb.get_trajectory(var_name).x[2:8])
+
+    @pytest.mark.parametrize("allow_file_updates", [True, False])
+    @pytest.mark.parametrize("pages", [
+        [(6, 12), (0, 3)],
+        [(0, 3), (3, 6), (0, 3)],
+        [(3, 6), (0, None)],
+    ])
+    def test_get_variables_data_returns_requested_page_after_earlier_reads(
+            self, bouncing_ball_result_file, allow_file_updates, pages):
+        """Test that each page holds the values at its own indices, whatever pages were read before."""
+        # Given
+        names = ["h", "time"]
+        reference = ResultDymolaBinary(bouncing_ball_result_file)
+        expected = {name: reference.get_trajectory(name) for name in names}
+        rdb = ResultDymolaBinary(bouncing_ball_result_file, allow_file_updates = allow_file_updates)
+
+        for start_index, stop_index in pages:
+            # When
+            trajectories = rdb.get_variables_data(names, start_index, stop_index)[0]
+
+            # Then
+            for name in names:
+                np.testing.assert_array_equal(trajectories[name].t, expected[name].t[start_index:stop_index])
+                np.testing.assert_array_equal(trajectories[name].x, expected[name].x[start_index:stop_index])
+
+    @pytest.mark.parametrize("allow_file_updates", [True, False])
+    @pytest.mark.parametrize("start_index, stop_index", [(0, 3), (3, 6)])
+    def test_get_trajectory_after_page_returns_full_trajectory(
+            self, bouncing_ball_result_file, allow_file_updates, start_index, stop_index):
+        """Test that get_trajectory returns the full trajectory after a partial read."""
+        # Given
+        names = ["h", "time"]
+        reference = ResultDymolaBinary(bouncing_ball_result_file)
+        expected = {name: reference.get_trajectory(name) for name in names}
+        rdb = ResultDymolaBinary(bouncing_ball_result_file, allow_file_updates = allow_file_updates)
+        rdb.get_variables_data(names, start_index, stop_index)
+
+        for name in names:
+            # When
+            trajectory = rdb.get_trajectory(name)
+
+            # Then
+            np.testing.assert_array_equal(trajectory.t, expected[name].t)
+            np.testing.assert_array_equal(trajectory.x, expected[name].x)
 
     @pytest.mark.parametrize("dynamic_diagnostics", [True, False])
     def test_start_time_equal_stop_time(self, dynamic_diagnostics):
