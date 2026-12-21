@@ -1463,6 +1463,7 @@ class ResultDymolaBinary(ResultDymola):
             # caching
             current_data = self._data_2.get(data_index, None)
             nbr_points     = self._data_2_info["nbr_points"]
+            start_index, stop_index = _clamp_indicies(nbr_points, start_index, stop_index)
             if self._can_use_partial_cache(current_data, stop_index, nbr_points):
                 return self._data_2[data_index][start_index:stop_index]
 
@@ -1470,7 +1471,6 @@ class ResultDymolaBinary(ResultDymola):
             sizeof_type    = self._data_2_info["sizeof_type"]
             nbr_variables  = self._data_2_info["nbr_variables"]
 
-            start_index, stop_index = _clamp_indicies(nbr_points, start_index, stop_index)
             trajectory = fmi_util.read_trajectory(
                 encode(self._fname),
                 data_index,

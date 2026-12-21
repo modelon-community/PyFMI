@@ -2122,6 +2122,24 @@ class TestResultDymolaBinary:
             np.testing.assert_array_equal(trajectory.t, expected[name].t)
             np.testing.assert_array_equal(trajectory.x, expected[name].x)
 
+    def test_get_variables_data_negative_start_index_does_not_depend_on_cache(self, bouncing_ball_result_file):
+        """Test that a negative start_index gives the same result whether or not the trajectories are cached."""
+        # Given
+        names = ["h", "time"]
+        expected, expected_next_start_index = ResultDymolaBinary(bouncing_ball_result_file).get_variables_data(names, -3)
+        rdb = ResultDymolaBinary(bouncing_ball_result_file)
+        for name in names:
+            rdb.get_trajectory(name)
+
+        # When
+        trajectories, next_start_index = rdb.get_variables_data(names, -3)
+
+        # Then
+        assert next_start_index == expected_next_start_index
+        for name in names:
+            np.testing.assert_array_equal(trajectories[name].t, expected[name].t)
+            np.testing.assert_array_equal(trajectories[name].x, expected[name].x)
+
     @pytest.mark.parametrize("dynamic_diagnostics", [True, False])
     def test_start_time_equal_stop_time(self, dynamic_diagnostics):
         """Test that the edge case of interpolation to the diagnostics time is handled,
