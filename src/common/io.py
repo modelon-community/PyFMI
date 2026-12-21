@@ -1470,21 +1470,13 @@ class ResultDymolaBinary(ResultDymola):
             sizeof_type    = self._data_2_info["sizeof_type"]
             nbr_variables  = self._data_2_info["nbr_variables"]
 
-            # Account for sub-sets of data
-            start_index = max(0, start_index)
-            stop_index = max(0, nbr_points if stop_index is None else min(nbr_points, stop_index))
-            new_file_position = file_position + start_index*sizeof_type*nbr_variables
-            # Finally when stop_index = None, we can end up with start > stop,
-            # therefore we need to use min(start, stop)
-            start_index = min(start_index, stop_index)
-            new_nbr_points = stop_index - start_index
-
+            start_index, stop_index = _clamp_indicies(nbr_points, start_index, stop_index)
             trajectory = fmi_util.read_trajectory(
                 encode(self._fname),
                 data_index,
-                new_file_position,
+                file_position + start_index*sizeof_type*nbr_variables,
                 sizeof_type,
-                int(new_nbr_points),
+                int(stop_index - start_index),
                 int(nbr_variables)
             )
             if start_index == 0:
