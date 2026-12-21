@@ -1549,9 +1549,10 @@ class ResultDymolaBinary(ResultDymola):
         if self._can_use_partial_cache(current_data, stop_index, nbr_diag_points):
             return self._data_2[data_index][start_index:stop_index]
 
-        diag_time_vector = self._get_diagnostics_trajectory(0, start_index, stop_index)
-        time_vector      = self._read_trajectory_data(0, False, start_index, stop_index)
-        data             = self._read_trajectory_data(data_index, False, start_index, stop_index)
+        # Interpolate the full trajectory since _read_trajectory_data always reads all points
+        diag_time_vector = self._get_diagnostics_trajectory(0)
+        time_vector      = self._read_trajectory_data(0, False)
+        data             = self._read_trajectory_data(data_index, False)
 
         n = min(len(time_vector), len(data)) # safety for reading with allow_file_updates = True
         if n == 1: # length 1 would lead to issues in interpolation
@@ -1560,10 +1561,8 @@ class ResultDymolaBinary(ResultDymola):
             f = scipy.interpolate.interp1d(time_vector[:n], data[:n], fill_value = "extrapolate")
             data_x = f(diag_time_vector)
 
-        # note that we dont need to slice here because diag_time_vector is already sliced accordingly
-        if start_index == 0:
-            self._data_2[data_index] = data_x
-        return data_x
+        self._data_2[data_index] = data_x
+        return data_x[start_index:stop_index]
 
     def _get_description(self):
         if not self._description:
